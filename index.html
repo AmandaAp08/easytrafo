@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>EasyTrafo</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#080c10;--s1:#0d1117;--s2:#161b22;--s3:#1c2128;--b1:#21262d;--b2:#30363d;--t1:#e6edf3;--t2:#8b949e;--t3:#484f58;
+--ac:#00d4ff;--ag:rgba(0,212,255,.15);--gn:#00e676;--gg:rgba(0,230,118,.25);--rd:#ff1744;--rg:rgba(255,23,68,.25);
+--bl:#448aff;--bg2:rgba(68,138,255,.25);--yw:#ffd600;--yg:rgba(255,214,0,.3);--sw:350px}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;background:var(--bg);color:var(--t1);font-family:'Rajdhani',sans-serif;overflow:hidden}
+/* LOADING */
+#ld{position:fixed;inset:0;background:var(--bg);z-index:9000;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:16px;transition:opacity .5s}
+.lr{width:48px;height:48px;border:3px solid var(--b2);border-top-color:var(--ac);border-radius:50%;animation:spin .8s linear infinite}
+.lt{color:var(--t2);font-size:.9rem;letter-spacing:2px;text-transform:uppercase}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* LOGIN */
+#login{position:fixed;inset:0;background:var(--bg);display:none;align-items:center;justify-content:center;z-index:8000}
+.lcard{background:var(--s1);border:1px solid var(--b2);border-radius:16px;padding:48px 40px;width:360px;
+box-shadow:0 0 60px rgba(0,212,255,.08),0 24px 48px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:22px}
+.logo h1{font-size:2.4rem;font-weight:700;color:var(--ac);letter-spacing:3px;text-shadow:0 0 30px rgba(0,212,255,.5);text-align:center}
+.logo p{color:var(--t2);font-size:.88rem;margin-top:4px;letter-spacing:1px;text-align:center}
+.lf{display:flex;flex-direction:column;gap:8px}
+.lf label{font-size:.78rem;color:var(--t2);text-transform:uppercase;letter-spacing:1.5px}
+.lf input{background:var(--s2);border:1px solid var(--b2);border-radius:8px;color:var(--t1);font-family:'Rajdhani',sans-serif;
+font-size:1.05rem;font-weight:500;padding:12px 16px;outline:none;transition:border-color .2s,box-shadow .2s;width:100%}
+.lf input:focus{border-color:var(--ac);box-shadow:0 0 0 3px var(--ag)}
+.btnl{background:var(--ac);color:#000;border:none;border-radius:8px;font-family:'Rajdhani',sans-serif;
+font-size:1rem;font-weight:700;letter-spacing:2px;text-transform:uppercase;padding:14px;cursor:pointer;
+transition:box-shadow .2s,transform .1s;width:100%}
+.btnl:hover{box-shadow:0 0 24px rgba(0,212,255,.45);transform:translateY(-1px)}
+/* APP */
+#app{display:none;width:100%;height:100%;position:relative}
+#map{position:absolute;inset:0;z-index:1}
+.leaflet-tile{filter:brightness(.72) saturate(.55)}
+.leaflet-popup{display:none!important}
+.leaflet-top.leaflet-left{top:64px}
+.leaflet-control-zoom a{background:var(--s1)!important;color:var(--t1)!important;border-color:var(--b2)!important;font-weight:700}
+/* HEADER */
+#hdr{position:absolute;top:0;left:0;right:0;height:54px;background:rgba(8,12,16,.95);backdrop-filter:blur(14px);
+border-bottom:1px solid var(--b1);z-index:500;display:flex;align-items:center;padding:0 16px;gap:10px}
+.hlogo{font-size:1.35rem;font-weight:700;color:var(--ac);letter-spacing:2px;text-shadow:0 0 20px rgba(0,212,255,.45);flex-shrink:0}
+.hsep{width:1px;height:24px;background:var(--b2)}
+#husr{font-size:.82rem;color:var(--t2);letter-spacing:1px}
+.hsts{display:flex;gap:6px;margin-left:auto}
+.sp{display:flex;align-items:center;gap:5px;background:var(--s2);border:1px solid var(--b1);border-radius:20px;padding:3px 9px;font-size:.74rem;font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%}
+.dot.g{background:var(--gn);box-shadow:0 0 8px var(--gn)}
+.dot.r{background:var(--rd);box-shadow:0 0 8px var(--rd)}
+.dot.b{background:var(--bl);box-shadow:0 0 8px var(--bl)}
+.dot.x{background:var(--t3)}
+/* SIDEBAR TOGGLE */
+#stgl{position:absolute;top:63px;right:12px;z-index:600;background:rgba(8,12,16,.92);border:1px solid var(--b2);
+border-radius:8px;color:var(--ac);font-size:1.1rem;width:36px;height:36px;cursor:pointer;
+display:flex;align-items:center;justify-content:center;transition:background .2s}
+#stgl:hover{background:var(--s2)}
+/* SIDEBAR */
+#sb{position:absolute;top:54px;right:0;bottom:0;width:var(--sw);background:rgba(8,12,16,.97);
+backdrop-filter:blur(18px);border-left:1px solid var(--b1);z-index:400;display:flex;flex-direction:column;
+transform:translateX(0);transition:transform .3s cubic-bezier(.4,0,.2,1)}
+#sb.col{transform:translateX(100%)}
+.sbh{padding:12px 14px;border-bottom:1px solid var(--b1);flex-shrink:0;display:flex;flex-direction:column;gap:9px}
+.sbt{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:var(--t2)}
+.si{background:var(--s2);border:1px solid var(--b2);border-radius:8px;color:var(--t1);
+font-family:'JetBrains Mono',monospace;font-size:.8rem;padding:8px 12px;outline:none;width:100%;transition:border-color .2s}
+.si:focus{border-color:var(--ac)}
+.fr{display:flex;gap:4px}
+.fb{flex:1;padding:5px 2px;border-radius:6px;border:1px solid var(--b2);background:var(--s2);color:var(--t2);
+font-family:'Rajdhani',sans-serif;font-size:.72rem;font-weight:600;cursor:pointer;transition:all .15s}
+.fb.fA{border-color:var(--ac);color:var(--ac);background:var(--ag)}
+.fb.fG{border-color:var(--gn);color:var(--gn);background:var(--gg)}
+.fb.fR{border-color:var(--rd);color:var(--rd);background:var(--rg)}
+.fb.fB{border-color:var(--bl);color:var(--bl);background:var(--bg2)}
+.fb.fX{border-color:var(--t3);color:var(--t2);background:rgba(72,79,88,.15)}
+/* TABS */
+.stabs{display:flex;border-bottom:1px solid var(--b1);flex-shrink:0}
+.stab{flex:1;padding:9px 4px;background:none;border:none;color:var(--t2);font-family:'Rajdhani',sans-serif;
+font-size:.75rem;font-weight:600;letter-spacing:.8px;text-transform:uppercase;cursor:pointer;border-bottom:2px solid transparent;transition:all .15s}
+.stab.on{color:var(--ac);border-bottom-color:var(--ac)}
+.tc{display:none;flex:1;overflow:hidden;flex-direction:column}
+.tc.on{display:flex}
+/* TRAFO LIST */
+#tlist{flex:1;overflow-y:auto;padding:6px}
+#tlist::-webkit-scrollbar{width:4px}
+#tlist::-webkit-scrollbar-thumb{background:var(--b2);border-radius:2px}
+.ti{display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:8px;border:1px solid transparent;cursor:pointer;transition:all .15s;margin-bottom:2px}
+.ti:hover{background:var(--s2);border-color:var(--b2)}
+.ti.sel{background:var(--s3);border-color:var(--ac)}
+.tdt{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+.tdt.none{background:var(--t3)}
+.tdt.apto{background:var(--gn);box-shadow:0 0 6px var(--gn)}
+.tdt.napto{background:var(--rd);box-shadow:0 0 6px var(--rd)}
+.tdt.instalado{background:var(--bl);box-shadow:0 0 6px var(--bl)}
+.tin{flex:1;min-width:0}
+.tid{font-family:'JetBrains Mono',monospace;font-size:.78rem;font-weight:500;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tco{font-family:'JetBrains Mono',monospace;font-size:.66rem;color:var(--t3);margin-top:1px}
+.tst{font-size:.66rem;font-weight:600;letter-spacing:.5px;text-transform:uppercase;padding:2px 6px;border-radius:4px;flex-shrink:0}
+.tst.none{color:var(--t3)}
+.tst.apto{color:var(--gn);background:var(--gg)}
+.tst.napto{color:var(--rd);background:var(--rg)}
+.tst.instalado{color:var(--bl);background:var(--bg2)}
+/* IO TAB */
+.iotab{padding:12px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;flex:1}
+.iosec{background:var(--s2);border:1px solid var(--b1);border-radius:10px;padding:13px;display:flex;flex-direction:column;gap:9px}
+.iostt{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:var(--t2)}
+.uz{border:2px dashed var(--b2);border-radius:8px;padding:16px;text-align:center;cursor:pointer;
+transition:all .2s;color:var(--t2);font-size:.82rem;line-height:1.7}
+.uz:hover{border-color:var(--ac);color:var(--ac);background:var(--ag)}
+.uz input{display:none}
+.ba{display:flex;align-items:center;justify-content:center;gap:8px;padding:9px 12px;border-radius:8px;
+border:1px solid var(--b2);background:var(--s3);color:var(--t1);font-family:'Rajdhani',sans-serif;
+font-size:.84rem;font-weight:600;letter-spacing:.8px;text-transform:uppercase;cursor:pointer;transition:all .2s;width:100%}
+.ba:hover{background:var(--s2);border-color:var(--ac);color:var(--ac)}
+.ba.bg2:hover{border-color:var(--gn);color:var(--gn);background:var(--gg)}
+.ba.bb:hover{border-color:var(--bl);color:var(--bl);background:var(--bg2)}
+.ba.bpur:hover{border-color:#c084fc;color:#c084fc;background:rgba(192,132,252,.15)}
+.ba.bred:hover{border-color:var(--rd);color:var(--rd);background:var(--rg)}
+/* BULK MODAL */
+#bulk-modal{position:fixed;inset:0;background:rgba(0,0,0,.7);backdrop-filter:blur(6px);z-index:3000;
+display:none;align-items:center;justify-content:center}
+#bulk-modal.on{display:flex}
+.bm-card{background:var(--s1);border:1px solid var(--b2);border-radius:16px;padding:28px;width:480px;max-width:95vw;
+display:flex;flex-direction:column;gap:18px;box-shadow:0 24px 60px rgba(0,0,0,.7)}
+.bm-title{font-size:1.2rem;font-weight:700;color:var(--ac);letter-spacing:1px}
+.bm-sub{font-size:.82rem;color:var(--t2);line-height:1.6}
+.bm-steps{display:flex;flex-direction:column;gap:8px}
+.bm-step{background:var(--s2);border:1px solid var(--b1);border-radius:8px;padding:10px 14px;font-size:.82rem;color:var(--t2);line-height:1.5}
+.bm-step b{color:var(--t1)}
+.bm-dropzone{border:2px dashed var(--b2);border-radius:10px;padding:28px;text-align:center;cursor:pointer;
+transition:all .2s;color:var(--t2);font-size:.88rem;line-height:1.8}
+.bm-dropzone:hover,.bm-dropzone.drag{border-color:var(--ac);color:var(--ac);background:var(--ag)}
+.bm-dropzone input{display:none}
+#bm-preview{display:none;flex-direction:column;gap:8px}
+#bm-preview.on{display:flex}
+.bm-prev-hdr{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:var(--t2)}
+#bm-table-wrap{max-height:180px;overflow-y:auto;border-radius:6px;border:1px solid var(--b1)}
+#bm-table-wrap::-webkit-scrollbar{width:4px}
+#bm-table-wrap::-webkit-scrollbar-thumb{background:var(--b2);border-radius:2px}
+.bm-tbl{width:100%;border-collapse:collapse;font-size:.74rem;font-family:'JetBrains Mono',monospace}
+.bm-tbl th{background:var(--s3);padding:6px 10px;text-align:left;color:var(--t2);font-size:.7rem;letter-spacing:1px;text-transform:uppercase;border-bottom:1px solid var(--b1)}
+.bm-tbl td{padding:5px 10px;border-bottom:1px solid var(--b1);color:var(--t1)}
+.bm-tbl tr:last-child td{border-bottom:none}
+.st-pill{display:inline-block;padding:1px 7px;border-radius:4px;font-size:.68rem;font-weight:700;text-transform:uppercase}
+.st-pill.apto{color:var(--gn);background:var(--gg)}
+.st-pill.napto{color:var(--rd);background:var(--rg)}
+.st-pill.instalado{color:var(--bl);background:var(--bg2)}
+.st-pill.err{color:var(--yw);background:rgba(255,214,0,.15)}
+.bm-cnt{font-size:.8rem;color:var(--t2)}
+.bm-cnt b{color:var(--t1)}
+.bm-foot{display:flex;gap:10px}
+.bm-send{flex:1;padding:11px;background:var(--ac);color:#000;border:none;border-radius:8px;
+font-family:'Rajdhani',sans-serif;font-size:.9rem;font-weight:700;letter-spacing:1.5px;cursor:pointer;transition:box-shadow .2s}
+.bm-send:hover{box-shadow:0 0 24px rgba(0,212,255,.4)}
+.bm-send:disabled{opacity:.4;cursor:not-allowed}
+.bm-cancel{padding:11px 16px;background:var(--s2);border:1px solid var(--b2);border-radius:8px;
+color:var(--t2);font-family:'Rajdhani',sans-serif;font-size:.9rem;font-weight:600;cursor:pointer;transition:all .15s}
+.bm-cancel:hover{border-color:var(--t2);color:var(--t1)}
+.bm-prog{display:none;flex-direction:column;gap:8px}
+.bm-prog.on{display:flex}
+.bm-bar-wrap{background:var(--s2);border-radius:20px;height:8px;overflow:hidden}
+.bm-bar{height:100%;background:var(--ac);border-radius:20px;transition:width .2s;width:0%}
+.bm-prog-txt{font-size:.8rem;color:var(--t2);text-align:center}
+/* POPUP */
+#pop{position:fixed;z-index:2000;background:var(--s1);border:1px solid var(--b2);border-radius:14px;padding:20px;width:280px;
+box-shadow:0 16px 48px rgba(0,0,0,.75),0 0 0 1px rgba(255,255,255,.04);transform:translate(-50%,-108%);
+display:none;flex-direction:column;gap:12px;pointer-events:all}
+#pop.on{display:flex}
+.ptt{font-family:'JetBrains Mono',monospace;font-size:.92rem;font-weight:500;color:var(--ac);border-bottom:1px solid var(--b1);padding-bottom:10px}
+.ptt span{color:var(--t2);font-size:.7rem;display:block;margin-top:3px}
+.pac{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.sbn{padding:10px 4px;border-radius:8px;border:1px solid;background:transparent;font-family:'Rajdhani',sans-serif;
+font-size:.76rem;font-weight:700;letter-spacing:.5px;text-transform:uppercase;cursor:pointer;
+transition:all .15s;display:flex;flex-direction:column;align-items:center;gap:5px}
+.sbn .sd{width:10px;height:10px;border-radius:50%}
+.sbn.apto{border-color:var(--gn);color:var(--gn)}
+.sbn.apto:hover,.sbn.apto.on{background:var(--gg);box-shadow:0 0 18px var(--gg)}
+.sbn.napto{border-color:var(--rd);color:var(--rd)}
+.sbn.napto:hover,.sbn.napto.on{background:var(--rg);box-shadow:0 0 18px var(--rg)}
+.sbn.inst{border-color:var(--bl);color:var(--bl)}
+.sbn.inst:hover,.sbn.inst.on{background:var(--bg2);box-shadow:0 0 18px var(--bg2)}
+.pob{display:none;flex-direction:column;gap:6px}
+.pob.on{display:flex}
+.pob label{font-size:.7rem;color:var(--t2);letter-spacing:1px;text-transform:uppercase}
+.pob textarea{background:var(--s2);border:1px solid var(--b2);border-radius:6px;color:var(--t1);
+font-family:'Rajdhani',sans-serif;font-size:.9rem;padding:8px 10px;resize:vertical;min-height:65px;
+outline:none;width:100%;transition:border-color .2s}
+.pob textarea:focus{border-color:var(--rd)}
+.pft{display:flex;gap:8px}
+.bsv{flex:1;padding:9px;background:var(--ac);color:#000;border:none;border-radius:7px;
+font-family:'Rajdhani',sans-serif;font-size:.85rem;font-weight:700;letter-spacing:1px;cursor:pointer;transition:box-shadow .2s}
+.bsv:hover{box-shadow:0 0 20px rgba(0,212,255,.45)}
+.bcl{padding:9px 14px;background:var(--s2);border:1px solid var(--b2);border-radius:7px;color:var(--t2);
+font-family:'Rajdhani',sans-serif;font-size:.85rem;font-weight:600;cursor:pointer;transition:all .15s}
+.bcl:hover{border-color:var(--t2);color:var(--t1)}
+/* MY LOCATION */
+.mlo{width:22px;height:22px;border-radius:50%;background:rgba(0,212,255,.2);display:flex;align-items:center;justify-content:center;animation:ploc 2s infinite}
+.mli{width:12px;height:12px;border-radius:50%;background:#00d4ff;border:2px solid #fff;box-shadow:0 0 10px rgba(0,212,255,.8)}
+@keyframes ploc{0%{box-shadow:0 0 0 0 rgba(0,212,255,.5)}70%{box-shadow:0 0 0 14px rgba(0,212,255,0)}100%{box-shadow:0 0 0 0 rgba(0,212,255,0)}}
+/* TOAST */
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--s2);
+border:1px solid var(--b2);border-radius:10px;padding:12px 22px;color:var(--t1);font-size:.88rem;font-weight:600;
+z-index:9999;transition:transform .3s cubic-bezier(.4,0,.2,1);white-space:nowrap;pointer-events:none}
+#toast.on{transform:translateX(-50%) translateY(0)}
+/* TEMPLATE DOWNLOAD hint */
+.hint{font-size:.75rem;color:var(--t3);line-height:1.6;padding:8px 10px;background:var(--s3);border-radius:6px;border-left:3px solid var(--ac)}
+@media(max-width:600px){:root{--sw:100vw}.hsts .sp:nth-child(n+3){display:none}}
+</style>
+</head>
+<body>
+<div id="ld"><div class="lr"></div><div class="lt">Conectando ao Firebase…</div></div>
+
+<div id="login">
+  <div class="lcard">
+    <div class="logo"><h1>⚡ EASYTRAFO</h1><p>Sistema de Mapeamento de Transformadores</p></div>
+    <div class="lf"><label>Nome de Usuário</label><input type="text" id="uinp" placeholder="Digite seu nome..." autocomplete="off"></div>
+    <button class="btnl" onclick="doLogin()">ENTRAR NO SISTEMA</button>
+  </div>
+</div>
+
+<div id="app">
+  <div id="map"></div>
+  <div id="hdr">
+    <div class="hlogo">⚡ EASYTRAFO</div>
+    <div class="hsep"></div>
+    <div id="husr">—</div>
+    <div class="hsts">
+      <div class="sp"><div class="dot x"></div><span id="s0">0</span>&nbsp;total</div>
+      <div class="sp"><div class="dot g"></div><span id="s1">0</span>&nbsp;apto</div>
+      <div class="sp"><div class="dot r"></div><span id="s2">0</span>&nbsp;n.apto</div>
+      <div class="sp"><div class="dot b"></div><span id="s3">0</span>&nbsp;inst.</div>
+    </div>
+  </div>
+  <button id="stgl" onclick="toggleSB()">☰</button>
+  <div id="sb">
+    <div class="sbh">
+      <div class="sbt">Trafos — <span id="lcnt">0</span> encontrados</div>
+      <input class="si" id="si" type="text" placeholder="🔍 Buscar trafo..." oninput="renderList()">
+      <div class="fr">
+        <button class="fb fA" data-f="all" onclick="setF('all',this)">Todos</button>
+        <button class="fb" data-f="apto" onclick="setF('apto',this)">Apto</button>
+        <button class="fb" data-f="napto" onclick="setF('napto',this)">N.Apto</button>
+        <button class="fb" data-f="instalado" onclick="setF('instalado',this)">Instal.</button>
+        <button class="fb" data-f="sem" onclick="setF('sem',this)">Sem</button>
+      </div>
+    </div>
+    <div class="stabs">
+      <button class="stab on" onclick="swTab('list',this)">Lista</button>
+      <button class="stab" onclick="swTab('io',this)">Import/Export</button>
+      <button class="stab" onclick="swTab('bulk',this)">Upload Massa</button>
+    </div>
+    <div class="tc on" id="tc-list"><div id="tlist"></div></div>
+    <div class="tc" id="tc-io">
+      <div class="iotab">
+        <div class="iosec">
+          <div class="iostt">📥 Importar Nova Base</div>
+          <div class="hint">Substitui a base atual. Use XLSX com colunas:<br><b>TRAFO_PLACA, LATITUDE, LONGITUDE</b></div>
+          <div class="uz" onclick="document.getElementById('fim').click()">
+            <input type="file" id="fim" accept=".xlsx,.xls,.csv" onchange="handleImport(event)">
+            📂 Clique para selecionar XLSX da base
+          </div>
+        </div>
+        <div class="iosec">
+          <div class="iostt">📤 Exportar Dados de Campo</div>
+          <button class="ba bb" onclick="exportXLSX()">⬇ Exportar XLSX com Status</button>
+          <button class="ba" onclick="exportCSV()">⬇ Exportar CSV</button>
+        </div>
+        <div class="iosec">
+          <div class="iostt">ℹ️ Resumo</div>
+          <div style="font-size:.82rem;color:var(--t2);line-height:1.8">
+            Base: <b id="iocnt">0</b> trafos carregados<br>
+            Firebase sincronizado em tempo real<br>
+            Exportação inclui trafo, lat, lon, status, obs, usuário, data
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="tc" id="tc-bulk">
+      <div class="iotab">
+        <div class="iosec">
+          <div class="iostt">⚡ Upload Massivo de Análises</div>
+          <div class="hint">Analise vários trafos em campo, preencha a planilha e suba tudo de uma vez.</div>
+          <div class="bm-steps">
+            <div class="bm-step">① <b>Baixe o modelo</b> abaixo com todos os trafos da base</div>
+            <div class="bm-step">② <b>Preencha</b> a coluna STATUS com: <b>apto</b>, <b>napto</b> ou <b>instalado</b><br>Para N.Apto, preencha também a coluna OBSERVACAO</div>
+            <div class="bm-step">③ <b>Suba o arquivo</b> preenchido — os status serão enviados todos de uma vez ao Firebase</div>
+          </div>
+          <button class="ba bg2" onclick="downloadTemplate()">⬇ Baixar Modelo (XLSX)</button>
+          <button class="ba bpur" onclick="openBulkModal()">📤 Subir Análises em Massa</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BULK MODAL -->
+<div id="bulk-modal">
+  <div class="bm-card">
+    <div class="bm-title">📤 Upload Massivo de Análises</div>
+    <div class="bm-sub">Selecione o XLSX preenchido com os status dos trafos analisados em campo.</div>
+    <div class="bm-dropzone" id="bm-drop" onclick="document.getElementById('fbulk').click()">
+      <input type="file" id="fbulk" accept=".xlsx,.xls,.csv" onchange="handleBulkFile(event)">
+      📂 Clique ou arraste o arquivo XLSX aqui
+    </div>
+    <div id="bm-preview">
+      <div class="bm-prev-hdr">Prévia — <span id="bm-prev-cnt">0</span> registros encontrados</div>
+      <div id="bm-table-wrap"><table class="bm-tbl"><thead><tr><th>Trafo</th><th>Status</th><th>Observação</th><th>Ok?</th></tr></thead><tbody id="bm-tbody"></tbody></table></div>
+      <div class="bm-cnt">✅ <b id="bm-ok">0</b> válidos &nbsp;⚠️ <b id="bm-skip">0</b> ignorados (sem status)</div>
+    </div>
+    <div class="bm-prog" id="bm-prog">
+      <div class="bm-bar-wrap"><div class="bm-bar" id="bm-bar"></div></div>
+      <div class="bm-prog-txt" id="bm-prog-txt">Enviando…</div>
+    </div>
+    <div class="bm-foot">
+      <button class="bm-cancel" onclick="closeBulkModal()">Cancelar</button>
+      <button class="bm-send" id="bm-send" onclick="sendBulk()" disabled>Enviar ao Firebase</button>
+    </div>
+  </div>
+</div>
+
+<!-- POPUP INDIVIDUAL -->
+<div id="pop">
+  <div class="ptt" id="ptt">Trafo #---<span id="pco"></span></div>
+  <div class="pac">
+    <button class="sbn apto" onclick="selSt('apto')"><div class="sd" style="background:var(--gn);box-shadow:0 0 6px var(--gn)"></div>Apto</button>
+    <button class="sbn napto" onclick="selSt('napto')"><div class="sd" style="background:var(--rd);box-shadow:0 0 6px var(--rd)"></div>N.Apto</button>
+    <button class="sbn inst" onclick="selSt('instalado')"><div class="sd" style="background:var(--bl);box-shadow:0 0 6px var(--bl)"></div>Instal.</button>
+  </div>
+  <div class="pob" id="pob"><label>Observação (obrigatório)</label><textarea id="pobt" placeholder="Motivo..."></textarea></div>
+  <div class="pft"><button class="bcl" onclick="closePop()">Cancelar</button><button class="bsv" onclick="saveSt()">Salvar</button></div>
+</div>
+<div id="toast"></div>
+
+<script type="module">
+import{initializeApp}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import{getDatabase,ref,onValue,set,update}from"https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+const cfg={apiKey:"AIzaSyCxoNBUTu_WOYZTXI-48CitzH3uRko9LGs",authDomain:"acompanhamanutencoesln.firebaseapp.com",
+databaseURL:"https://acompanhamanutencoesln-default-rtdb.firebaseio.com",projectId:"acompanhamanutencoesln",
+storageBucket:"acompanhamanutencoesln.firebasestorage.app",messagingSenderId:"888565328678",
+appId:"1:888565328678:web:9a75f47f89bcf5f4f3efe7"};
+const fa=initializeApp(cfg);const fd=getDatabase(fa);
+window._D=fd;window._R=ref;window._S=set;window._U=update;window._OV=onValue;
+window._fbOk=true;document.dispatchEvent(new Event('fbr'));
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const BASE=[{"trafo": "0008338", "lat": -5.093174, "lon": -42.813641}, {"trafo": "0004731", "lat": -5.086774, "lon": -42.811003}, {"trafo": "1882546", "lat": -5.101877, "lon": -42.8025}, {"trafo": "0000523", "lat": -5.087127, "lon": -42.800571}, {"trafo": "000619X", "lat": -5.089527, "lon": -42.805289}, {"trafo": "0562718", "lat": -5.090653, "lon": -42.805842}, {"trafo": "0468762", "lat": -5.197178, "lon": -42.747278}, {"trafo": "1739735", "lat": -5.194764, "lon": -42.74432}, {"trafo": "1374400", "lat": -5.202348, "lon": -42.730296}, {"trafo": "1374427", "lat": -5.203569, "lon": -42.730349}, {"trafo": "1004638", "lat": -5.067956, "lon": -42.791045}, {"trafo": "0110124", "lat": -5.066808, "lon": -42.790714}, {"trafo": "0205834", "lat": -5.072593, "lon": -42.789458}, {"trafo": "0109673", "lat": -5.073076, "lon": -42.789088}, {"trafo": "0533408", "lat": -5.071871, "lon": -42.785595}, {"trafo": "0109924", "lat": -5.068553, "lon": -42.790762}, {"trafo": "0535486", "lat": -5.068654, "lon": -42.788635}, {"trafo": "0102784", "lat": -5.073104, "lon": -42.789323}, {"trafo": "0206822", "lat": -5.072574, "lon": -42.78781}, {"trafo": "053353X", "lat": -5.071713, "lon": -42.78427}, {"trafo": "0205923", "lat": -5.067208, "lon": -42.791542}, {"trafo": "0118982", "lat": -5.072138, "lon": -42.784476}, {"trafo": "0118834", "lat": -5.069181, "lon": -42.786803}, {"trafo": "089270X", "lat": -5.067518, "lon": -42.786837}, {"trafo": "1204610", "lat": -5.072769, "lon": -42.78874}, {"trafo": "1209914", "lat": -5.06834, "lon": -42.786358}, {"trafo": "1232029", "lat": -5.068859, "lon": -42.786612}, {"trafo": "127595X", "lat": -5.068721, "lon": -42.789118}, {"trafo": "1137312", "lat": -5.057478, "lon": -42.787852}, {"trafo": "0535435", "lat": -5.068758, "lon": -42.787273}, {"trafo": "440135986", "lat": -5.062761, "lon": -42.788853}, {"trafo": "0103004", "lat": -5.074662, "lon": -42.795484}, {"trafo": "0004715", "lat": -5.069506, "lon": -42.794771}, {"trafo": "0109533", "lat": -5.074206, "lon": -42.794476}, {"trafo": "0109738", "lat": -5.072999, "lon": -42.794142}, {"trafo": "0535397", "lat": -5.072875, "lon": -42.79631}, {"trafo": "0534943", "lat": -5.076427, "lon": -42.79372}, {"trafo": "0004766", "lat": -5.068756, "lon": -42.794801}, {"trafo": "0535338", "lat": -5.073887, "lon": -42.793638}, {"trafo": "0535370", "lat": -5.072424, "lon": -42.796627}, {"trafo": "1004336", "lat": -5.074648, "lon": -42.790789}, {"trafo": "1113291", "lat": -5.071829, "lon": -42.797095}, {"trafo": "0477451", "lat": -5.064399, "lon": -42.798517}, {"trafo": "0458660", "lat": -5.076059, "lon": -42.79522}, {"trafo": "1251856", "lat": -5.075708, "lon": -42.792264}, {"trafo": "0903965", "lat": -5.072484, "lon": -42.796982}, {"trafo": "1584367", "lat": -5.064321, "lon": -42.793465}, {"trafo": "1650149", "lat": -5.063604, "lon": -42.8007}, {"trafo": "0533106", "lat": -5.064814, "lon": -42.782066}, {"trafo": "054678X", "lat": -5.06309, "lon": -42.781937}, {"trafo": "0533122", "lat": -5.065195, "lon": -42.782437}, {"trafo": "0532932", "lat": -5.065629, "lon": -42.78173}, {"trafo": "0532940", "lat": -5.065764, "lon": -42.781613}, {"trafo": "0546852", "lat": -5.062353, "lon": -42.785888}, {"trafo": "0547042", "lat": -5.060095, "lon": -42.77076}, {"trafo": "1005081", "lat": -5.067587, "lon": -42.781898}, {"trafo": "1004522", "lat": -5.061461, "lon": -42.781182}, {"trafo": "1096109", "lat": -5.065433, "lon": -42.786672}, {"trafo": "1006029", "lat": -5.063342, "lon": -42.785411}, {"trafo": "1005421", "lat": -5.06324, "lon": -42.78589}, {"trafo": "0898279", "lat": -5.066569, "lon": -42.785841}, {"trafo": "0903051", "lat": -5.060633, "lon": -42.778339}, {"trafo": "1006444", "lat": -5.063039, "lon": -42.784782}, {"trafo": "0469637", "lat": -5.064279, "lon": -42.786761}, {"trafo": "1302396", "lat": -5.064354, "lon": -42.776612}, {"trafo": "1302272", "lat": -5.06383, "lon": -42.776575}, {"trafo": "0898317", "lat": -5.056487, "lon": -42.78608}, {"trafo": "1641050", "lat": -5.06452, "lon": -42.786464}, {"trafo": "1005227", "lat": -5.063435, "lon": -42.784925}, {"trafo": "1240919", "lat": -5.055285, "lon": -42.785586}, {"trafo": "1234374", "lat": -5.065064, "lon": -42.781141}, {"trafo": "1671707", "lat": -5.063472, "lon": -42.785263}, {"trafo": "01686140", "lat": -5.051015, "lon": -42.788132}, {"trafo": "1532030", "lat": -5.060426, "lon": -42.7816}, {"trafo": "1005278", "lat": -5.062857, "lon": -42.785642}, {"trafo": "1199110", "lat": -5.061925, "lon": -42.789288}, {"trafo": "0039845", "lat": -5.038043, "lon": -42.772224}, {"trafo": "0504203", "lat": -5.029695, "lon": -42.768205}, {"trafo": "0017094", "lat": -5.055652, "lon": -42.779998}, {"trafo": "0451037", "lat": -5.058811, "lon": -42.773181}, {"trafo": "0566632", "lat": -5.058702, "lon": -42.767961}, {"trafo": "0566640", "lat": -5.059488, "lon": -42.767751}, {"trafo": "1044745", "lat": -5.029861, "lon": -42.766101}, {"trafo": "1044540", "lat": -5.032231, "lon": -42.761031}, {"trafo": "1044699", "lat": -5.057084, "lon": -42.777523}, {"trafo": "0566683", "lat": -5.055694, "lon": -42.776409}, {"trafo": "0896128", "lat": -5.028026, "lon": -42.767667}, {"trafo": "1300075", "lat": -5.027636, "lon": -42.764764}, {"trafo": "1234358", "lat": -5.023263, "lon": -42.771806}, {"trafo": "1234366", "lat": -5.023782, "lon": -42.771967}, {"trafo": "1384384", "lat": -5.032522, "lon": -42.761338}, {"trafo": "1240595", "lat": -5.028133, "lon": -42.764355}, {"trafo": "1275976", "lat": -5.03645, "lon": -42.766874}, {"trafo": "1258141", "lat": -5.036647, "lon": -42.766553}, {"trafo": "119545X", "lat": -5.021294, "lon": -42.76962}, {"trafo": "1209094", "lat": -5.03651, "lon": -42.762265}, {"trafo": "1268694", "lat": -5.059957, "lon": -42.769958}, {"trafo": "1389769", "lat": -5.031866, "lon": -42.764518}, {"trafo": "0047236", "lat": -5.031142, "lon": -42.771247}, {"trafo": "818618", "lat": -5.039188, "lon": -42.765907}, {"trafo": "1456571", "lat": -5.026749, "lon": -42.756037}, {"trafo": "6906055", "lat": -5.026877, "lon": -42.756218}, {"trafo": "1450557", "lat": -5.025512, "lon": -42.756363}, {"trafo": "0506192", "lat": -5.033509, "lon": -42.762864}, {"trafo": "0566209", "lat": -5.052075, "lon": -42.785987}, {"trafo": "0897035", "lat": -5.050779, "lon": -42.795377}, {"trafo": "1004948", "lat": -5.078678, "lon": -42.746424}, {"trafo": "1230603", "lat": -5.083087, "lon": -42.746787}, {"trafo": "1230581", "lat": -5.084041, "lon": -42.746673}, {"trafo": "165232X", "lat": -5.084164, "lon": -42.763137}, {"trafo": "1369393", "lat": -5.078895, "lon": -42.745822}, {"trafo": "1399691", "lat": -5.092226, "lon": -42.75014}, {"trafo": "1399748", "lat": -5.092428, "lon": -42.750077}, {"trafo": "1399837", "lat": -5.090342, "lon": -42.750062}, {"trafo": "1399128", "lat": -5.091294, "lon": -42.749974}, {"trafo": "1399047", "lat": -5.091718, "lon": -42.749897}, {"trafo": "139911X", "lat": -5.089437, "lon": -42.750114}, {"trafo": "1399861", "lat": -5.089786, "lon": -42.750361}, {"trafo": "1399071", "lat": -5.089305, "lon": -42.749797}, {"trafo": "1463373", "lat": -5.08347, "lon": -42.763197}, {"trafo": "1387588", "lat": -5.08385, "lon": -42.763162}, {"trafo": "1362585", "lat": -5.082815, "lon": -42.763253}, {"trafo": "3068334", "lat": -5.089982, "lon": -42.74181}, {"trafo": "1298402", "lat": -5.073208, "lon": -42.790512}, {"trafo": "0107298", "lat": -5.0826, "lon": -42.783213}, {"trafo": "047625X", "lat": -5.083223, "lon": -42.776418}, {"trafo": "0534471", "lat": -5.082275, "lon": -42.783576}, {"trafo": "167336X", "lat": -5.082411, "lon": -42.782391}, {"trafo": "1501453", "lat": -5.082705, "lon": -42.778551}, {"trafo": "0518379", "lat": -5.072729, "lon": -42.751398}, {"trafo": "0518360", "lat": -5.074617, "lon": -42.751184}, {"trafo": "0108758", "lat": -5.076349, "lon": -42.763123}, {"trafo": "1637991", "lat": -5.068956, "lon": -42.768602}, {"trafo": "1053868", "lat": -5.075448, "lon": -42.751309}, {"trafo": "105385X", "lat": -5.076088, "lon": -42.751327}, {"trafo": "1053574", "lat": -5.076731, "lon": -42.75281}, {"trafo": "1044575", "lat": -5.075972, "lon": -42.754173}, {"trafo": "1231715", "lat": -5.076484, "lon": -42.755278}, {"trafo": "1231723", "lat": -5.076807, "lon": -42.755206}, {"trafo": "1300210", "lat": -5.076697, "lon": -42.753988}, {"trafo": "1637770", "lat": -5.075493, "lon": -42.767264}, {"trafo": "7481964", "lat": -5.076598, "lon": -42.761602}, {"trafo": "0500135", "lat": -5.077998, "lon": -42.753715}, {"trafo": "0531839", "lat": -5.085939, "lon": -42.783572}, {"trafo": "1006193", "lat": -5.085389, "lon": -42.784364}, {"trafo": "1004611", "lat": -5.089859, "lon": -42.775259}, {"trafo": "0895881", "lat": -5.086421, "lon": -42.781905}, {"trafo": "0041793", "lat": -5.089564, "lon": -42.777441}, {"trafo": "0531790", "lat": -5.088994, "lon": -42.775601}, {"trafo": "0469629", "lat": -5.085805, "lon": -42.781966}, {"trafo": "0040584", "lat": -5.083857, "lon": -42.780653}, {"trafo": "0100692", "lat": -5.085178, "lon": -42.780315}, {"trafo": "0043866", "lat": -5.078594, "lon": -42.774482}, {"trafo": "0043885", "lat": -5.075848, "lon": -42.774935}, {"trafo": "0504602", "lat": -5.075891, "lon": -42.774321}, {"trafo": "0046035", "lat": -5.076256, "lon": -42.775465}, {"trafo": "0043435", "lat": -5.064857, "lon": -42.772835}, {"trafo": "0041254", "lat": -5.064769, "lon": -42.772145}, {"trafo": "0041378", "lat": -5.065536, "lon": -42.770534}, {"trafo": "0904384", "lat": -5.064592, "lon": -42.775575}, {"trafo": "1113208", "lat": -5.065434, "lon": -42.774143}, {"trafo": "1102494", "lat": -5.063993, "lon": -42.775554}, {"trafo": "1108670", "lat": -5.075041, "lon": -42.774717}, {"trafo": "1102281", "lat": -5.064483, "lon": -42.776576}, {"trafo": "1234803", "lat": -5.067973, "lon": -42.773635}, {"trafo": "0119431", "lat": -5.073416, "lon": -42.78284}, {"trafo": "0092037", "lat": -5.072888, "lon": -42.776405}, {"trafo": "0109452", "lat": -5.074477, "lon": -42.778428}, {"trafo": "0116734", "lat": -5.072879, "lon": -42.786145}, {"trafo": "0113778", "lat": -5.07229, "lon": -42.786729}, {"trafo": "0118893", "lat": -5.07376, "lon": -42.785633}, {"trafo": "020151X", "lat": -5.072928, "lon": -42.782959}, {"trafo": "1673033", "lat": -5.073982, "lon": -42.786543}, {"trafo": "1099728", "lat": -5.073311, "lon": -42.785052}, {"trafo": "0533505", "lat": -5.072427, "lon": -42.784421}, {"trafo": "1195824", "lat": -5.072722, "lon": -42.783821}, {"trafo": "1308572", "lat": -5.074455, "lon": -42.779693}, {"trafo": "1207695", "lat": -5.072239, "lon": -42.787189}, {"trafo": "1357107", "lat": -5.074025, "lon": -42.78837}, {"trafo": "0533386", "lat": -5.073916, "lon": -42.786219}, {"trafo": "0040703", "lat": -5.07884, "lon": -42.79336}, {"trafo": "0534862", "lat": -5.077313, "lon": -42.788172}, {"trafo": "0040789", "lat": -5.076323, "lon": -42.792224}, {"trafo": "0101885", "lat": -5.078634, "lon": -42.783264}, {"trafo": "0041777", "lat": -5.077937, "lon": -42.793597}, {"trafo": "0531812", "lat": -5.077945, "lon": -42.793462}, {"trafo": "0162035", "lat": -5.077186, "lon": -42.793555}, {"trafo": "0045063", "lat": -5.077836, "lon": -42.793093}, {"trafo": "0531901", "lat": -5.078513, "lon": -42.793073}, {"trafo": "0534846", "lat": -5.079489, "lon": -42.792871}, {"trafo": "0040762", "lat": -5.077289, "lon": -42.792013}, {"trafo": "1003194", "lat": -5.078303, "lon": -42.793241}, {"trafo": "1575082", "lat": -5.083009, "lon": -42.789041}, {"trafo": "0119407", "lat": -5.068969, "lon": -42.782999}, {"trafo": "0533300", "lat": -5.077194, "lon": -42.780996}, {"trafo": "0119440", "lat": -5.068833, "lon": -42.782774}, {"trafo": "0533327", "lat": -5.077521, "lon": -42.780646}, {"trafo": "0105244", "lat": -5.082735, "lon": -42.772125}, {"trafo": "0533580", "lat": -5.07171, "lon": -42.780826}, {"trafo": "109968X", "lat": -5.071603, "lon": -42.779802}, {"trafo": "0476277", "lat": -5.085575, "lon": -42.769583}, {"trafo": "1213687", "lat": -5.069026, "lon": -42.781669}, {"trafo": "0057649", "lat": -5.116851, "lon": -42.795092}, {"trafo": "0534021", "lat": -5.106351, "lon": -42.791589}, {"trafo": "0565997", "lat": -5.105944, "lon": -42.791446}, {"trafo": "0117544", "lat": -5.105014, "lon": -42.78641}, {"trafo": "1258842", "lat": -5.103832, "lon": -42.78451}, {"trafo": "1729284", "lat": -5.104249, "lon": -42.789804}, {"trafo": "0452670", "lat": -5.086543, "lon": -42.793812}, {"trafo": "0050148", "lat": -5.085822, "lon": -42.794292}, {"trafo": "0050474", "lat": -5.087587, "lon": -42.793339}, {"trafo": "0162728", "lat": -5.088131, "lon": -42.79276}, {"trafo": "0050091", "lat": -5.088456, "lon": -42.792507}, {"trafo": "0053970", "lat": -5.08413, "lon": -42.795898}, {"trafo": "056172X", "lat": -5.085055, "lon": -42.797233}, {"trafo": "1387987", "lat": -5.089525, "lon": -42.796073}, {"trafo": "1658840", "lat": -5.085186, "lon": -42.795962}, {"trafo": "0050075", "lat": -5.089195, "lon": -42.791704}, {"trafo": "0050105", "lat": -5.086004, "lon": -42.794787}, {"trafo": "0561630", "lat": -5.085909, "lon": -42.794496}, {"trafo": "0054038", "lat": -5.085293, "lon": -42.795646}, {"trafo": "0054046", "lat": -5.085899, "lon": -42.79577}, {"trafo": "0054054", "lat": -5.085726, "lon": -42.795392}, {"trafo": "1113852", "lat": -5.098552, "lon": -42.789031}, {"trafo": "1199188", "lat": -5.086003, "lon": -42.796879}, {"trafo": "120971X", "lat": -5.097622, "lon": -42.783322}, {"trafo": "1230220", "lat": -5.097598, "lon": -42.783115}, {"trafo": "1230239", "lat": -5.097589, "lon": -42.782754}, {"trafo": "1374540", "lat": -5.108523, "lon": -42.79509}, {"trafo": "1734563", "lat": -5.127547, "lon": -42.789793}, {"trafo": "420083911", "lat": -5.108236, "lon": -42.810994}, {"trafo": "0119253", "lat": -5.108912, "lon": -42.802769}, {"trafo": "120761X", "lat": -5.112089, "lon": -42.808979}, {"trafo": "054745X", "lat": -5.087965, "lon": -42.815714}, {"trafo": "0548030", "lat": -5.077265, "lon": -42.808772}, {"trafo": "1199986", "lat": -5.082679, "lon": -42.808114}, {"trafo": "1559931", "lat": -5.077407, "lon": -42.8086}, {"trafo": "0547336", "lat": -5.089766, "lon": -42.813526}, {"trafo": "000698X", "lat": -5.065961, "lon": -42.815464}, {"trafo": "1005839", "lat": -5.057142, "lon": -42.818046}, {"trafo": "1387529", "lat": -5.055388, "lon": -42.8206}, {"trafo": "1463357", "lat": -5.05519, "lon": -42.82042}, {"trafo": "1102060", "lat": -5.059805, "lon": -42.810283}, {"trafo": "1509365", "lat": -5.060321, "lon": -42.810265}, {"trafo": "1410741", "lat": -5.057907, "lon": -42.813299}, {"trafo": "0542717", "lat": -5.059789, "lon": -42.810869}, {"trafo": "0545678", "lat": -5.072213, "lon": -42.827281}, {"trafo": "0905976", "lat": -5.079002, "lon": -42.826382}, {"trafo": "1521047", "lat": -5.048109, "lon": -42.838239}, {"trafo": "1278584", "lat": -5.188145, "lon": -42.793119}, {"trafo": "1278576", "lat": -5.188166, "lon": -42.792354}, {"trafo": "1498657", "lat": -5.16857, "lon": -42.782684}, {"trafo": "2002371", "lat": -5.170969, "lon": -42.788508}, {"trafo": "15007469", "lat": -5.181621, "lon": -42.792859}, {"trafo": "1410202", "lat": -5.173498, "lon": -42.775903}, {"trafo": "0460141", "lat": -5.192186, "lon": -42.75273}, {"trafo": "1357050", "lat": -5.144195, "lon": -42.756652}, {"trafo": "1357034", "lat": -5.144627, "lon": -42.755941}, {"trafo": "1096273", "lat": -5.022591, "lon": -42.777057}, {"trafo": "1230832", "lat": -5.01232, "lon": -42.777218}, {"trafo": "1230875", "lat": -5.011859, "lon": -42.777022}, {"trafo": "1230840", "lat": -5.01144, "lon": -42.776742}, {"trafo": "1232320", "lat": -5.020336, "lon": -42.772804}, {"trafo": "0508810", "lat": -5.009823, "lon": -42.778215}, {"trafo": "1384325", "lat": -5.012752, "lon": -42.762319}, {"trafo": "1640321", "lat": -5.0131, "lon": -42.762631}, {"trafo": "2110768", "lat": -5.010764, "lon": -42.784106}, {"trafo": "0114103", "lat": -5.05052, "lon": -42.820159}, {"trafo": "2124203", "lat": -5.048864, "lon": -42.814809}, {"trafo": "0897442", "lat": -4.994557, "lon": -42.840112}, {"trafo": "0479675", "lat": -4.993947, "lon": -42.840302}, {"trafo": "1207628", "lat": -4.9944, "lon": -42.83885}, {"trafo": "120713X", "lat": -4.99403, "lon": -42.839776}, {"trafo": "1269666", "lat": -4.995246, "lon": -42.840386}, {"trafo": "1269771", "lat": -4.995086, "lon": -42.840004}, {"trafo": "136202X", "lat": -4.995627, "lon": -42.841536}, {"trafo": "1389858", "lat": -4.994151, "lon": -42.837718}, {"trafo": "1469738", "lat": -4.993644, "lon": -42.836402}, {"trafo": "5013301", "lat": -4.986087, "lon": -42.846204}, {"trafo": "2103397", "lat": -4.982163, "lon": -42.848947}, {"trafo": "2188074", "lat": -5.001936, "lon": -42.839643}, {"trafo": "0002798", "lat": -5.027768, "lon": -42.818593}, {"trafo": "2098472", "lat": -5.028198, "lon": -42.811441}, {"trafo": "1883372", "lat": -4.974374, "lon": -42.826049}, {"trafo": "1615890", "lat": -4.9757, "lon": -42.821576}, {"trafo": "150813X", "lat": -5.001975, "lon": -42.816778}, {"trafo": "0903760", "lat": -5.100071, "lon": -42.76212}, {"trafo": "046877X", "lat": -5.101236, "lon": -42.762412}, {"trafo": "1003402", "lat": -5.099566, "lon": -42.762125}, {"trafo": "1199773", "lat": -5.100409, "lon": -42.761994}, {"trafo": "0500070", "lat": -5.085029, "lon": -42.732861}, {"trafo": "120307X", "lat": -5.081326, "lon": -42.73152}, {"trafo": "1203061", "lat": -5.081862, "lon": -42.7313}, {"trafo": "1230409", "lat": -5.081938, "lon": -42.731711}, {"trafo": "1230417", "lat": -5.082108, "lon": -42.731185}, {"trafo": "1353888", "lat": -5.078451, "lon": -42.731019}, {"trafo": "440090549N", "lat": -5.08041, "lon": -42.731254}, {"trafo": "1598430", "lat": -5.09503, "lon": -42.746913}, {"trafo": "1649744", "lat": -5.113248, "lon": -42.741132}, {"trafo": "0892815", "lat": -5.107913, "lon": -42.714776}, {"trafo": "0897175", "lat": -5.108663, "lon": -42.715021}, {"trafo": "0897272", "lat": -5.1085, "lon": -42.714371}, {"trafo": "1374036", "lat": -5.095976, "lon": -42.719954}, {"trafo": "1653237", "lat": -5.110304, "lon": -42.706061}, {"trafo": "0897329", "lat": -5.108075, "lon": -42.715585}, {"trafo": "14008415", "lat": -5.106169, "lon": -42.718303}, {"trafo": "14008416", "lat": -5.10558, "lon": -42.718238}, {"trafo": "10209542", "lat": -5.105625, "lon": -42.718067}, {"trafo": "14008414", "lat": -5.105942, "lon": -42.717673}, {"trafo": "554439", "lat": -5.119413, "lon": -42.713867}, {"trafo": "554441", "lat": -5.119016, "lon": -42.714309}, {"trafo": "00314654", "lat": -5.10293, "lon": -42.732353}, {"trafo": "1108727", "lat": -5.111825, "lon": -42.747178}, {"trafo": "1108735", "lat": -5.111676, "lon": -42.746762}, {"trafo": "1353683", "lat": -5.110616, "lon": -42.747358}, {"trafo": "1353535", "lat": -5.111488, "lon": -42.747172}, {"trafo": "1108751", "lat": -5.112548, "lon": -42.746517}, {"trafo": "1649728", "lat": -5.110944, "lon": -42.744992}, {"trafo": "1535595", "lat": -5.111577, "lon": -42.767099}, {"trafo": "1209620", "lat": -5.116598, "lon": -42.767563}, {"trafo": "0202022", "lat": -5.116301, "lon": -42.76733}, {"trafo": "0004855", "lat": -5.061587, "lon": -42.765653}, {"trafo": "0509914", "lat": -5.061892, "lon": -42.764849}, {"trafo": "0037923", "lat": -5.060506, "lon": -42.758805}, {"trafo": "0116190", "lat": -5.070667, "lon": -42.777386}, {"trafo": "0532622", "lat": -5.067945, "lon": -42.777071}, {"trafo": "011613X", "lat": -5.070985, "lon": -42.777854}, {"trafo": "0116122", "lat": -5.067204, "lon": -42.779805}, {"trafo": "0110116", "lat": -5.067486, "lon": -42.777487}, {"trafo": "0454702", "lat": -5.066097, "lon": -42.778109}, {"trafo": "0116220", "lat": -5.070928, "lon": -42.773805}, {"trafo": "1503952", "lat": -5.035949, "lon": -42.747465}, {"trafo": "1652214", "lat": -5.06863, "lon": -42.758119}, {"trafo": "001950X", "lat": -5.067261, "lon": -42.754211}, {"trafo": "0460109", "lat": -5.070057, "lon": -42.749554}, {"trafo": "1003704", "lat": -5.067114, "lon": -42.757174}, {"trafo": "0892610", "lat": -5.072186, "lon": -42.746079}, {"trafo": "1113119", "lat": -5.072335, "lon": -42.756933}, {"trafo": "1652133", "lat": -5.072343, "lon": -42.757055}, {"trafo": "0903574", "lat": -5.071829, "lon": -42.75688}, {"trafo": "100381X", "lat": -5.067856, "lon": -42.757242}, {"trafo": "1113224", "lat": -5.067826, "lon": -42.756648}, {"trafo": "1113240", "lat": -5.067209, "lon": -42.756548}, {"trafo": "1296477", "lat": -5.06658, "lon": -42.756241}, {"trafo": "1203053", "lat": -5.072491, "lon": -42.746088}, {"trafo": "1230751", "lat": -5.072826, "lon": -42.746124}, {"trafo": "0464902", "lat": -5.072669, "lon": -42.741797}, {"trafo": "1676881", "lat": -5.072478, "lon": -42.741512}, {"trafo": "1461184", "lat": -5.070224, "lon": -42.748531}, {"trafo": "1461168", "lat": -5.07016, "lon": -42.74852}, {"trafo": "1637622", "lat": -5.070108, "lon": -42.74199}, {"trafo": "1738933", "lat": -5.068937, "lon": -42.753914}, {"trafo": "15007828", "lat": -5.070968, "lon": -42.743525}, {"trafo": "15007770", "lat": -5.070784, "lon": -42.743137}, {"trafo": "1306588", "lat": -5.027751, "lon": -42.737229}, {"trafo": "1682687", "lat": -5.02709, "lon": -42.737081}, {"trafo": "0458554", "lat": -5.027247, "lon": -42.736852}, {"trafo": "1205102", "lat": -5.027199, "lon": -42.737898}, {"trafo": "046488X", "lat": -5.028858, "lon": -42.737614}, {"trafo": "0464864", "lat": -5.028801, "lon": -42.737435}, {"trafo": "0458538", "lat": -5.027567, "lon": -42.736683}, {"trafo": "0458619", "lat": -5.027821, "lon": -42.736563}, {"trafo": "0457043", "lat": -5.029567, "lon": -42.737447}, {"trafo": "0453293", "lat": -5.029414, "lon": -42.737004}, {"trafo": "130836X", "lat": -5.030639, "lon": -42.737045}, {"trafo": "1308386", "lat": -5.030523, "lon": -42.736554}, {"trafo": "0464937", "lat": -5.028129, "lon": -42.73786}, {"trafo": "0464821", "lat": -5.028058, "lon": -42.737694}, {"trafo": "1506994", "lat": -5.028208, "lon": -42.736109}, {"trafo": "157866332", "lat": -5.031362, "lon": -42.731527}, {"trafo": "0500038", "lat": -5.075745, "lon": -42.740236}, {"trafo": "0892963", "lat": -5.058207, "lon": -42.74806}, {"trafo": "1209590", "lat": -5.072112, "lon": -42.749733}, {"trafo": "1649973", "lat": -5.060711, "lon": -42.743271}, {"trafo": "1387952", "lat": -5.062403, "lon": -42.744235}, {"trafo": "0554820", "lat": -5.049722, "lon": -42.740768}, {"trafo": "3092299", "lat": -5.04955, "lon": -42.739842}, {"trafo": "0102113", "lat": -5.070588, "lon": -42.762349}, {"trafo": "1637878", "lat": -5.068891, "lon": -42.762977}, {"trafo": "0510149", "lat": -5.068076, "lon": -42.760059}, {"trafo": "0037826", "lat": -5.061728, "lon": -42.754186}, {"trafo": "1102982", "lat": -5.061485, "lon": -42.752952}, {"trafo": "1729454", "lat": -5.051413, "lon": -42.739372}, {"trafo": "0518298", "lat": -5.086189, "lon": -42.69262}, {"trafo": "0521043", "lat": -5.058379, "lon": -42.651091}, {"trafo": "0052612", "lat": -5.12681, "lon": -42.79188}, {"trafo": "1353187", "lat": -5.124359, "lon": -42.794196}, {"trafo": "2819082", "lat": -5.128022, "lon": -42.792829}, {"trafo": "2099233", "lat": -5.143337, "lon": -42.788097}, {"trafo": "0056863", "lat": -5.121077, "lon": -42.802033}, {"trafo": "1639730", "lat": -5.134891, "lon": -42.798603}, {"trafo": "216684", "lat": -5.122332, "lon": -42.804112}, {"trafo": "0552194", "lat": -5.116522, "lon": -42.799804}, {"trafo": "14009592", "lat": -5.13312, "lon": -42.751615}, {"trafo": "14009423", "lat": -5.133961, "lon": -42.751244}, {"trafo": "545454X", "lat": -5.139531, "lon": -42.788454}, {"trafo": "135700X", "lat": -5.129274, "lon": -42.795991}, {"trafo": "1384317", "lat": -5.129902, "lon": -42.795609}, {"trafo": "1571257", "lat": -5.140376, "lon": -42.792964}];
+let user='',trafos=[],sts={},mkrs={},map=null,selId=null,pendSt=null,filt='all',sbOpen=true,locMk=null,bulkRows=[];
+
+const COL={none:'#484f58',apto:'#00e676',napto:'#ff1744',instalado:'#448aff'};
+
+function mkIcon(st,sel){
+  const c=sel?'#ffd600':COL[st||'none'];
+  const g=sel?'rgba(255,214,0,.6)':st==='apto'?'rgba(0,230,118,.5)':st==='napto'?'rgba(255,23,68,.5)':st==='instalado'?'rgba(68,138,255,.5)':'rgba(72,79,88,.15)';
+  const sz=sel?18:11;
+  return L.divIcon({className:'',html:`<div style="width:${sz}px;height:${sz}px;border-radius:50%;background:${c};border:2px solid rgba(255,255,255,.75);box-shadow:0 0 ${sel?18:7}px ${g};transition:all .2s"></div>`,iconSize:[sz,sz],iconAnchor:[sz/2,sz/2]});
+}
+
+document.addEventListener('fbr',init);
+if(window._fbOk)init();
+
+function init(){
+  setTimeout(()=>{
+    const ld=document.getElementById('ld');
+    ld.style.opacity='0';setTimeout(()=>ld.style.display='none',400);
+    document.getElementById('login').style.display='flex';
+  },600);
+}
+
+function doLogin(){
+  const v=document.getElementById('uinp').value.trim();
+  if(!v){toast('⚠️ Digite seu nome!');return;}
+  user=v;
+  document.getElementById('login').style.display='none';
+  document.getElementById('app').style.display='block';
+  document.getElementById('husr').textContent='👤 '+user;
+  startApp();
+}
+document.getElementById('uinp').addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
+
+function startApp(){
+  map=L.map('map',{center:[-5.08,-42.78],zoom:13});
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19}).addTo(map);
+  trafos=BASE.filter(t=>t.lat&&t.lon);
+  window._OV(window._R(window._D,'statuses'),snap=>{
+    sts=snap.val()||{};
+    rebuildMarkers();updateStats();renderList();
+  });
+  startGPS();
+  map.on('click',closePop);
+}
+
+function rebuildMarkers(){
+  Object.values(mkrs).forEach(m=>m.remove());mkrs={};
+  trafos.forEach(t=>{
+    const st=(sts[t.trafo]||{}).status||null;
+    const isSel=t.trafo===selId;
+    const m=L.marker([t.lat,t.lon],{icon:mkIcon(st,isSel),zIndexOffset:isSel?1000:0}).addTo(map);
+    m.on('click',e=>{L.DomEvent.stopPropagation(e);openPop(t,e.originalEvent);});
+    mkrs[t.trafo]=m;
+  });
+}
+
+function startGPS(){
+  if(!navigator.geolocation){toast('⚠️ Geolocalização não suportada neste navegador.');return;}
+  const gpsIcon=()=>L.divIcon({
+    className:'',
+    html:`<div style="width:28px;height:28px;border-radius:50%;background:rgba(0,212,255,0.25);display:flex;align-items:center;justify-content:center;animation:ploc 2s infinite;box-shadow:0 0 0 0 rgba(0,212,255,0.4);">
+      <div style="width:14px;height:14px;border-radius:50%;background:#00d4ff;border:2.5px solid #ffffff;box-shadow:0 0 12px rgba(0,212,255,0.9),0 0 4px #fff;"></div>
+    </div>`,
+    iconSize:[28,28],
+    iconAnchor:[14,14]
+  });
+  navigator.geolocation.watchPosition(
+    p=>{
+      const la=p.coords.latitude, lo=p.coords.longitude;
+      if(!locMk){
+        locMk=L.marker([la,lo],{icon:gpsIcon(),zIndexOffset:9000}).addTo(map);
+        locMk.bindTooltip('📍 Você está aqui',{permanent:false,direction:'top',className:''});
+      } else {
+        locMk.setLatLng([la,lo]);
+        locMk.setIcon(gpsIcon());
+      }
+    },
+    err=>{
+      if(err.code===1)toast('❌ Permissão de localização negada. Habilite o GPS.');
+      else toast('⚠️ Não foi possível obter localização: '+err.message);
+    },
+    {enableHighAccuracy:true,maximumAge:3000,timeout:15000}
+  );
+}
+
+function openPop(t,evt){
+  selId=t.trafo;pendSt=null;rebuildMarkers();
+  const st=sts[t.trafo];
+  document.getElementById('ptt').innerHTML=`Trafo #${t.trafo}<span>${t.lat.toFixed(5)}, ${t.lon.toFixed(5)}</span>`;
+  document.querySelectorAll('.sbn').forEach(b=>b.classList.remove('on'));
+  if(st){const cls=st.status==='instalado'?'inst':st.status;const b=document.querySelector(`.sbn.${cls}`);if(b){b.classList.add('on');pendSt=st.status;}}
+  const ob=document.getElementById('pob');
+  ob.classList.toggle('on',!!(st&&st.status==='napto'));
+  document.getElementById('pobt').value=st?st.obs||'':'';
+  const pop=document.getElementById('pop');
+  const cx=evt?Math.min(evt.clientX,window.innerWidth-300):window.innerWidth/2;
+  const cy=evt?Math.max(evt.clientY,90):window.innerHeight/2;
+  pop.style.left=cx+'px';pop.style.top=cy+'px';
+  pop.classList.add('on');renderList();
+}
+
+function closePop(){selId=null;pendSt=null;document.getElementById('pop').classList.remove('on');rebuildMarkers();renderList();}
+
+function selSt(s){
+  pendSt=s;
+  document.querySelectorAll('.sbn').forEach(b=>b.classList.remove('on'));
+  document.querySelector(`.sbn.${s==='instalado'?'inst':s}`).classList.add('on');
+  document.getElementById('pob').classList.toggle('on',s==='napto');
+  if(s!=='napto')document.getElementById('pobt').value='';
+}
+
+function saveSt(){
+  if(!selId||!pendSt){toast('⚠️ Selecione um status!');return;}
+  const obs=document.getElementById('pobt').value.trim();
+  if(pendSt==='napto'&&!obs){toast('⚠️ Informe a observação!');document.getElementById('pobt').focus();return;}
+  window._S(window._R(window._D,'statuses/'+selId),{status:pendSt,obs:obs,user:user,ts:Date.now()})
+    .then(()=>{toast(`✅ Trafo ${selId} → ${pendSt.toUpperCase()}`);closePop();})
+    .catch(e=>toast('❌ Erro: '+e.message));
+}
+
+function updateStats(){
+  let a=0,n=0,i=0;
+  Object.values(sts).forEach(s=>{if(s.status==='apto')a++;else if(s.status==='napto')n++;else if(s.status==='instalado')i++;});
+  document.getElementById('s0').textContent=trafos.length;
+  document.getElementById('s1').textContent=a;
+  document.getElementById('s2').textContent=n;
+  document.getElementById('s3').textContent=i;
+  document.getElementById('iocnt').textContent=trafos.length;
+}
+
+function renderList(){
+  const q=(document.getElementById('si').value||'').toLowerCase();
+  const filtered=trafos.filter(t=>{
+    const st=(sts[t.trafo]||{}).status||'sem';
+    if(filt!=='all'&&st!==filt)return false;
+    if(q&&!t.trafo.toLowerCase().includes(q))return false;
+    return true;
+  });
+  document.getElementById('lcnt').textContent=filtered.length;
+  document.getElementById('tlist').innerHTML=filtered.map(t=>{
+    const st=(sts[t.trafo]||{}).status||'none';
+    const lb=st==='none'?'S/Status':st==='apto'?'Apto':st==='napto'?'N.Apto':'Instalado';
+    return `<div class="ti ${t.trafo===selId?'sel':''}" onclick="focusTf('${t.trafo}')"><div class="tdt ${st}"></div><div class="tin"><div class="tid">${t.trafo}</div><div class="tco">${t.lat.toFixed(4)}, ${t.lon.toFixed(4)}</div></div><div class="tst ${st}">${lb}</div></div>`;
+  }).join('');
+}
+
+function focusTf(id){
+  const t=trafos.find(x=>x.trafo===id);if(!t)return;
+  map.setView([t.lat,t.lon],17,{animate:true});
+  setTimeout(()=>{const m=mkrs[id];if(!m)return;const pt=map.latLngToContainerPoint(m.getLatLng());openPop(t,{clientX:pt.x,clientY:pt.y});},400);
+}
+
+function setF(f,btn){
+  filt=f;
+  document.querySelectorAll('.fb').forEach(b=>{
+    b.className='fb';
+    if(b.dataset.f===f)b.classList.add(f==='all'?'fA':f==='apto'?'fG':f==='napto'?'fR':f==='instalado'?'fB':'fX');
+  });
+  renderList();
+}
+
+function toggleSB(){
+  sbOpen=!sbOpen;
+  document.getElementById('sb').classList.toggle('col',!sbOpen);
+  document.getElementById('stgl').textContent=sbOpen?'✕':'☰';
+}
+
+function swTab(n,btn){
+  document.querySelectorAll('.stab').forEach(b=>b.classList.remove('on'));btn.classList.add('on');
+  document.querySelectorAll('.tc').forEach(t=>t.classList.remove('on'));
+  document.getElementById('tc-'+n).classList.add('on');
+}
+
+/* ─── IMPORT BASE ─── */
+function handleImport(ev){
+  const f=ev.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=e=>{
+    try{
+      const wb=XLSX.read(e.target.result,{type:'binary'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const rows=XLSX.utils.sheet_to_json(ws);
+      if(!rows.length){toast('❌ Arquivo vazio!');return;}
+      const k=Object.keys(rows[0]);
+      const tk=k.find(x=>/trafo|placa/i.test(x));
+      const lk=k.find(x=>/lat/i.test(x));
+      const lok=k.find(x=>/lon|lng/i.test(x));
+      if(!tk||!lk||!lok){toast('❌ Colunas TRAFO, LAT, LON não encontradas!');return;}
+      trafos=rows.filter(r=>r[lk]&&r[lok]).map(r=>({trafo:String(r[tk]),lat:parseFloat(r[lk]),lon:parseFloat(r[lok])}));
+      rebuildMarkers();renderList();updateStats();
+      toast(`✅ ${trafos.length} trafos importados!`);
+    }catch(e){toast('❌ Erro: '+e.message);}
+  };
+  r.readAsBinaryString(f);ev.target.value='';
+}
+
+/* ─── EXPORT ─── */
+function exportXLSX(){
+  const rows=trafos.map(t=>{
+    const st=sts[t.trafo];
+    return{'TRAFO_PLACA':t.trafo,'LATITUDE':t.lat,'LONGITUDE':t.lon,
+      'STATUS':st?st.status.toUpperCase():'SEM STATUS','OBSERVAÇÃO':st?st.obs||'':'',
+      'USUÁRIO':st?st.user||'':'','DATA_HORA':st?new Date(st.ts).toLocaleString('pt-BR'):''};
+  });
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'Trafos');
+  XLSX.writeFile(wb,`EasyTrafo_${new Date().toISOString().slice(0,10)}.xlsx`);
+  toast('✅ XLSX exportado!');
+}
+
+function exportCSV(){
+  const h=['TRAFO_PLACA','LATITUDE','LONGITUDE','STATUS','OBSERVACAO','USUARIO','DATA_HORA'];
+  const rows=trafos.map(t=>{
+    const st=sts[t.trafo];
+    return[t.trafo,t.lat,t.lon,st?st.status.toUpperCase():'SEM STATUS',
+      st?(st.obs||'').replace(/,/g,';'):'',st?st.user||'':'',
+      st?new Date(st.ts).toLocaleString('pt-BR'):''].join(',');
+  });
+  const blob=new Blob([[h.join(','),...rows].join('\n')],{type:'text/csv;charset=utf-8;'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=`EasyTrafo_${new Date().toISOString().slice(0,10)}.csv`;a.click();
+  toast('✅ CSV exportado!');
+}
+
+/* ─── TEMPLATE ─── */
+function downloadTemplate(){
+  const rows=trafos.map(t=>({'TRAFO_PLACA':t.trafo,'LATITUDE':t.lat,'LONGITUDE':t.lon,'STATUS':'','OBSERVACAO':''}));
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows),'Modelo');
+  XLSX.writeFile(wb,'EasyTrafo_Modelo_Analise.xlsx');
+  toast('✅ Modelo baixado!');
+}
+
+/* ─── BULK MODAL ─── */
+function openBulkModal(){
+  bulkRows=[];
+  document.getElementById('bm-preview').classList.remove('on');
+  document.getElementById('bm-prog').classList.remove('on');
+  document.getElementById('bm-send').disabled=true;
+  document.getElementById('fbulk').value='';
+  document.getElementById('bulk-modal').classList.add('on');
+}
+function closeBulkModal(){document.getElementById('bulk-modal').classList.remove('on');}
+
+// drag & drop
+const drop=document.getElementById('bm-drop');
+drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('drag');});
+drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));
+drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('drag');
+  const f=e.dataTransfer.files[0];if(f)processBulkFile(f);});
+
+function handleBulkFile(ev){
+  const f=ev.target.files[0];if(f)processBulkFile(f);
+}
+
+function processBulkFile(file){
+  const r=new FileReader();
+  r.onload=e=>{
+    try{
+      const wb=XLSX.read(e.target.result,{type:'binary'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const rows=XLSX.utils.sheet_to_json(ws);
+      if(!rows.length){toast('❌ Arquivo vazio!');return;}
+      const k=Object.keys(rows[0]);
+      const tk=k.find(x=>/trafo|placa/i.test(x));
+      const sk=k.find(x=>/status/i.test(x));
+      const ok_=k.find(x=>/obs|observa/i.test(x));
+      if(!tk||!sk){toast('❌ Coluna TRAFO_PLACA e STATUS obrigatórias!');return;}
+
+      const VALID=['apto','napto','instalado'];
+      bulkRows=[];
+      const tbody=document.getElementById('bm-tbody');
+      tbody.innerHTML='';
+      let okCnt=0,skipCnt=0;
+
+      rows.forEach(row=>{
+        const id=String(row[tk]||'').trim();
+        const rawSt=String(row[sk]||'').trim().toLowerCase();
+        const obs=String(row[ok_]||'').trim();
+        const stOk=VALID.includes(rawSt);
+        if(!id)return;
+        if(stOk){bulkRows.push({id,status:rawSt,obs});okCnt++;}
+        else skipCnt++;
+        const tr=document.createElement('tr');
+        tr.innerHTML=`<td>${id}</td><td>${rawSt?`<span class="st-pill ${stOk?rawSt:'err'}">${rawSt||'—'}</span>`:'—'}</td><td style="max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${obs||'—'}</td><td>${stOk?'✅':'⚠️'}</td>`;
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById('bm-prev-cnt').textContent=rows.length;
+      document.getElementById('bm-ok').textContent=okCnt;
+      document.getElementById('bm-skip').textContent=skipCnt;
+      document.getElementById('bm-preview').classList.add('on');
+      document.getElementById('bm-send').disabled=okCnt===0;
+    }catch(e){toast('❌ Erro ao ler arquivo: '+e.message);}
+  };
+  r.readAsBinaryString(file);
+}
+
+async function sendBulk(){
+  if(!bulkRows.length)return;
+  const btn=document.getElementById('bm-send');
+  btn.disabled=true;
+  const prog=document.getElementById('bm-prog');
+  const bar=document.getElementById('bm-bar');
+  const txt=document.getElementById('bm-prog-txt');
+  prog.classList.add('on');
+
+  const total=bulkRows.length;
+  let done=0,errs=0;
+
+  // send in chunks of 10 for speed
+  const chunk=10;
+  for(let i=0;i<bulkRows.length;i+=chunk){
+    const slice=bulkRows.slice(i,i+chunk);
+    const updates={};
+    slice.forEach(r=>{
+      updates['statuses/'+r.id]={status:r.status,obs:r.obs,user:user,ts:Date.now()};
+    });
+    try{
+      await window._U(window._R(window._D,'/'),updates);
+      done+=slice.length;
+    }catch(e){errs+=slice.length;}
+    const pct=Math.round(done/total*100);
+    bar.style.width=pct+'%';
+    txt.textContent=`Enviando… ${done}/${total}`;
+    await new Promise(res=>setTimeout(res,50));
+  }
+
+  txt.textContent=`✅ ${done} enviados${errs?` · ❌ ${errs} erros`:''}`;
+  bar.style.width='100%';
+  bar.style.background=errs?'var(--rd)':'var(--gn)';
+  toast(`✅ Upload completo: ${done} trafos atualizados!`);
+  setTimeout(()=>closeBulkModal(),2000);
+}
+
+let _tt;
+function toast(msg){
+  const el=document.getElementById('toast');el.textContent=msg;el.classList.add('on');
+  clearTimeout(_tt);_tt=setTimeout(()=>el.classList.remove('on'),3500);
+}
+</script>
+</body>
+</html>
