@@ -206,7 +206,9 @@ z-index:9999;transition:transform .3s cubic-bezier(.4,0,.2,1);white-space:nowrap
 #toast.on{transform:translateX(-50%) translateY(0)}
 /* TEMPLATE DOWNLOAD hint */
 .hint{font-size:.75rem;color:var(--t3);line-height:1.6;padding:8px 10px;background:var(--s3);border-radius:6px;border-left:3px solid var(--ac)}
-@media(max-width:600px){:root{--sw:100vw}.hsts .sp:nth-child(n+3){display:none}}
+@media(max-width:600px){:root{--sw:100vw}.hsts .sp:nth-child(n+3){display:none}
+#pop{width:calc(100vw - 24px);max-width:400px;border-radius:16px 16px 12px 12px;}
+.pac{gap:10px}.sbn{padding:14px 4px;font-size:.82rem}}
 </style>
 </head>
 <body>
@@ -443,9 +445,20 @@ function openPop(t,evt){
   ob.classList.toggle('on',!!(st&&st.status==='napto'));
   document.getElementById('pobt').value=st?st.obs||'':'';
   const pop=document.getElementById('pop');
-  const cx=evt?Math.min(evt.clientX,window.innerWidth-300):window.innerWidth/2;
-  const cy=evt?Math.max(evt.clientY,90):window.innerHeight/2;
-  pop.style.left=cx+'px';pop.style.top=cy+'px';
+  const isMobile=window.innerWidth<=600;
+  if(isMobile){
+    pop.style.left='50%';
+    pop.style.top='auto';
+    pop.style.bottom='12px';
+    pop.style.transform='translateX(-50%)';
+  } else {
+    const cx=evt?Math.min(evt.clientX,window.innerWidth-300):window.innerWidth/2;
+    const cy=evt?Math.max(evt.clientY,90):window.innerHeight/2;
+    pop.style.left=cx+'px';
+    pop.style.top=cy+'px';
+    pop.style.bottom='auto';
+    pop.style.transform='translate(-50%,-108%)';
+  }
   pop.classList.add('on');renderList();
 }
 
